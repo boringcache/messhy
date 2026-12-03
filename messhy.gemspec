@@ -35,6 +35,7 @@ Gem::Specification.new do |spec|
 
   spec.add_dependency 'bcrypt_pbkdf', '~> 1.1'
   spec.add_dependency 'ed25519', '~> 1.4'
+  spec.add_dependency 'net-ssh', '>= 8.1.2'
   spec.add_dependency 'sshkit', '~> 1.25'
   spec.add_dependency 'thor', '~> 1.5'
 end

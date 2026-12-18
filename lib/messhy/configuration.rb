@@ -7,6 +7,7 @@ module Messhy
     attr_reader :environment,
                 :network,
                 :nodes,
+                :jump_hosts,
                 :dns,
                 :user,
                 :ssh_key,
@@ -22,6 +23,7 @@ module Messhy
 
       @network = env_config['network'] || '10.8.0.0/24'
       @nodes = normalize_nodes(env_config['nodes'] || {})
+      @jump_hosts = normalize_jump_hosts(env_config['jump_hosts'] || {})
       @dns = env_config['dns'] || {}
       @user = env_config['user'] || 'ubuntu'
       @ssh_key = File.expand_path(env_config['ssh_key'] || '~/.ssh/id_rsa')
@@ -78,6 +80,7 @@ module Messhy
       raise Error, 'No nodes defined' if @nodes.empty?
 
       @nodes.each { |name, config| validate_node!(name, config) }
+      @jump_hosts.each { |name, config| validate_jump_host!(name, config) }
 
       if dns_enabled?
         raise Error, 'DNS domain is required when dns is enabled' if dns_domains.empty?
@@ -92,11 +95,15 @@ module Messhy
       true
     end
 
+    # Returns the SSH settings of the host a node is reached through: another
+    # node, or an entry in jump_hosts. A jump_hosts entry is only an SSH hop;
+    # it never joins the mesh.
     def jump_host_config(name)
       jump_host = node_config(name)&.dig('jump_host')
       return unless jump_host
 
-      node_config(jump_host) || raise(Error, "Node #{name} jump_host not found: #{jump_host}")
+      node_config(jump_host) || @jump_hosts[jump_host] ||
+        raise(Error, "Node #{name} jump_host not found: #{jump_host}")
     end
 
     def verify_host_key_mode
@@ -172,6 +179,14 @@ module Messhy
       File.expand_path(path) if path
     end
 
+    def normalize_jump_hosts(jump_hosts)
+      raise Error, "'jump_hosts' must map each name to its SSH settings" unless jump_hosts.is_a?(Hash)
+
+      jump_hosts.to_h do |name, config|
+        [name.to_s, config.is_a?(Hash) ? config.transform_keys(&:to_s) : {}]
+      end
+    end
+
     def normalize_nodes(nodes)
       nodes.to_h do |name, config|
         [name, normalize_node(name, config)]
@@ -200,7 +215,17 @@ module Messhy
       return unless jump_host
 
       raise Error, "Node #{name} cannot use itself as jump_host" if jump_host == name
-      raise Error, "Node #{name} jump_host not found: #{jump_host}" unless node_config(jump_host)
+      return if node_config(jump_host) || @jump_hosts[jump_host]
+
+      raise Error, "Node #{name} jump_host not found: #{jump_host}"
+    end
+
+    def validate_jump_host!(name, config)
+      raise Error, "Jump host #{name} missing 'host'" if config['host'].to_s.empty?
+      raise Error, "Jump host #{name} has the same name as a node; rename one of them" if node_config(name)
+
+      key = config['ssh_key']
+      raise Error, "Jump host #{name} ssh_key not found: #{key}" if key && !File.exist?(File.expand_path(key))
     end
 
     def validate_lan!(name, lan)

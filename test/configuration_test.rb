@@ -361,6 +361,65 @@ class ConfigurationTest < Minitest::Test
     assert_match(/cannot use itself as jump_host/, error.message)
   end
 
+  def test_validate_accepts_an_outside_jump_host_that_never_joins_the_mesh
+    config_hash = {
+      'test' => {
+        'jump_hosts' => { 'bastion' => { 'host' => '203.0.113.5', 'user' => 'bastion-user' } },
+        'nodes' => {
+          'target' => { 'host' => '5.6.7.8', 'mesh_ip' => '10.8.0.2', 'jump_host' => 'bastion' }
+        }
+      }
+    }
+    config = Messhy::Configuration.new(config_hash, 'test')
+
+    assert config.validate!
+    assert_equal '203.0.113.5', config.jump_host_config('target').fetch('host')
+    assert_equal ['target'], config.node_names
+    assert_nil config.node_config('bastion')
+  end
+
+  def test_validate_rejects_an_outside_jump_host_without_a_host
+    config_hash = {
+      'test' => {
+        'jump_hosts' => { 'bastion' => { 'user' => 'ubuntu' } },
+        'nodes' => { 'target' => { 'host' => '5.6.7.8', 'mesh_ip' => '10.8.0.2', 'jump_host' => 'bastion' } }
+      }
+    }
+    config = Messhy::Configuration.new(config_hash, 'test')
+
+    error = assert_raises(Messhy::Error) { config.validate! }
+    assert_match(/Jump host bastion missing 'host'/, error.message)
+  end
+
+  def test_validate_rejects_an_outside_jump_host_named_like_a_node
+    config_hash = {
+      'test' => {
+        'jump_hosts' => { 'web' => { 'host' => '203.0.113.5' } },
+        'nodes' => {
+          'web' => { 'host' => '1.2.3.4', 'mesh_ip' => '10.8.0.1' },
+          'target' => { 'host' => '5.6.7.8', 'mesh_ip' => '10.8.0.2', 'jump_host' => 'web' }
+        }
+      }
+    }
+    config = Messhy::Configuration.new(config_hash, 'test')
+
+    error = assert_raises(Messhy::Error) { config.validate! }
+    assert_match(/Jump host web has the same name as a node/, error.message)
+  end
+
+  def test_validate_rejects_an_outside_jump_host_key_that_does_not_exist
+    config_hash = {
+      'test' => {
+        'jump_hosts' => { 'bastion' => { 'host' => '203.0.113.5', 'ssh_key' => '/nonexistent/jump-key' } },
+        'nodes' => { 'target' => { 'host' => '5.6.7.8', 'mesh_ip' => '10.8.0.2', 'jump_host' => 'bastion' } }
+      }
+    }
+    config = Messhy::Configuration.new(config_hash, 'test')
+
+    error = assert_raises(Messhy::Error) { config.validate! }
+    assert_match(%r{Jump host bastion ssh_key not found: /nonexistent/jump-key}, error.message)
+  end
+
   def test_verify_host_key_mode_always
     config_hash = { 'test' => { 'verify_host_key' => true, 'nodes' => {} } }
     config = Messhy::Configuration.new(config_hash, 'test')

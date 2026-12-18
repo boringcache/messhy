@@ -35,6 +35,36 @@ class SSHExecutorTest < Minitest::Test
     assert_includes proxy.command_line_template, '-W %h:%p ubuntu@1.2.3.4'
   end
 
+  def test_target_connects_through_an_outside_jump_host_with_its_own_user_port_and_key
+    Tempfile.create('jump-key') do |jump_key|
+      config_hash = {
+        'test' => {
+          'user' => 'ubuntu',
+          'ssh_key' => File::NULL,
+          'verify_host_key' => 'always',
+          'jump_hosts' => {
+            'bastion' => { 'host' => '203.0.113.5', 'user' => 'bastion-user', 'port' => 2222,
+                           'ssh_key' => jump_key.path }
+          },
+          'nodes' => {
+            'target' => { 'host' => '5.6.7.8', 'mesh_ip' => '10.8.0.2', 'jump_host' => 'bastion' }
+          }
+        }
+      }
+      config = Messhy::Configuration.new(config_hash, 'test')
+      executor = Messhy::SSHExecutor.new(config)
+
+      host = executor.send(:host_for, 'target', config.node_config('target'))
+      template = host.ssh_options.fetch(:proxy).command_line_template
+
+      assert_includes template, "-i #{jump_key.path}"
+      refute_includes template, "-i #{File::NULL}"
+      assert_includes template, '-p 2222'
+      assert_includes template, '-o StrictHostKeyChecking\\=yes'
+      assert_includes template, '-W %h:%p bastion-user@203.0.113.5'
+    end
+  end
+
   def test_direct_node_does_not_receive_a_proxy
     config_hash = {
       'test' => {

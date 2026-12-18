@@ -274,8 +274,36 @@ Optional per-node overrides:
   `host`.
 - `ssh_user` / `ssh_port`: Override SSH access details (defaults to top-level `user` and port 22)
 - `ssh_key`: Override SSH key for a specific node
+- `jump_host`: Reach the node over SSH through another node or a `jump_hosts`
+  entry (see below)
 - `listen_port`: WireGuard UDP port (defaults to top-level `listen_port`)
 - `region`: Documentation / metadata field
+
+### Jump Hosts
+
+A node that accepts SSH only from another machine names it in `jump_host`. That
+can be another node, or an entry in `jump_hosts` for a machine outside the mesh.
+Messhy only connects through a `jump_hosts` entry: it never installs WireGuard
+there or adds it as a peer. Give each entry a `host`, and optionally a `user`,
+`port` and `ssh_key`; unset values fall back to the top-level `user` and
+`ssh_key`. The jump hop offers only the jump's key and checks its host key
+against the same known-hosts settings. A `jump_hosts` name must not match a node
+name.
+
+```yaml
+production:
+  jump_hosts:
+    bastion:
+      host: 203.0.113.5
+      user: ubuntu
+      ssh_key: ~/.ssh/bastion
+
+  nodes:
+    app-1:
+      host: 18.156.78.90
+      mesh_ip: 10.8.0.20
+      jump_host: bastion
+```
 
 ## Firewall Requirements
 

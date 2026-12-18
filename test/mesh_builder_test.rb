@@ -14,6 +14,25 @@ class MeshBuilderTest < Minitest::Test
     assert_equal psk_map, builder.psk_map
   end
 
+  def test_an_outside_jump_host_is_never_a_wireguard_peer
+    config_hash = {
+      'test' => {
+        'jump_hosts' => { 'bastion' => { 'host' => '203.0.113.5' } },
+        'nodes' => {
+          'node1' => { 'host' => '1.1.1.1', 'mesh_ip' => '10.8.0.1', 'jump_host' => 'bastion' },
+          'node2' => { 'host' => '2.2.2.2', 'mesh_ip' => '10.8.0.2', 'jump_host' => 'bastion' }
+        }
+      }
+    }
+    config = Messhy::Configuration.new(config_hash, 'test')
+    node_keys = %w[node1 node2].to_h { |name| [name, { private_key: "#{name}-key", public_key: "#{name}-pub" }] }
+
+    configs = Messhy::MeshBuilder.new(config, node_keys, { 'node1-node2' => 'psk123' }).build_all_configs
+
+    assert_equal %w[node1 node2], configs.keys.sort
+    configs.each_value { |wireguard_config| refute_includes wireguard_config, '203.0.113.5' }
+  end
+
   def test_build_all_configs_returns_hash
     config_hash = {
       'test' => {

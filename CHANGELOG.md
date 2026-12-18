@@ -7,6 +7,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.10.0] - 2026-12-18
+
+### Added
+
+- Reach a node over SSH through a jump host outside the mesh. A node's
+  `jump_host` can name an entry in `jump_hosts`, with its own `host`, `user`,
+  `port` and `ssh_key`. Messhy only connects through that entry: it never
+  installs WireGuard there or adds it as a peer.
+
 ## [0.9.4] - 2026-12-03
 
 ### Security

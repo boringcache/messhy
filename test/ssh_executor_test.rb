@@ -128,7 +128,6 @@ class SSHExecutorTest < Minitest::Test
         config = Messhy::Configuration.new({ 'test' => { 'nodes' => {} } }, 'test')
         script = Messhy::SSHExecutor.new(config).send(:reconcile_script, source)
         script = script.gsub('/etc/wireguard', "#{directory}/wireguard")
-                       .gsub('/tmp/messhy-wg0', "#{directory}/stripped")
         observations = "#{directory}/observations"
         output, status = Open3.capture2e({
                                            'PATH' => "#{directory}:#{ENV.fetch('PATH')}",
@@ -139,6 +138,7 @@ class SSHExecutorTest < Minitest::Test
         rows = File.readlines(observations).map { |line| JSON.parse(line) }
         assert_equal(fail_sync ? 2 : 1, rows.size)
         rows.each do |row|
+          assert_equal "#{directory}/wireguard", File.dirname(row.fetch('path'))
           assert_equal 0o600, row.fetch('mode')
           refute_path_exists row.fetch('path')
         end

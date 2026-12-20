@@ -408,7 +408,8 @@ module Messhy
         target=/etc/wireguard/wg0.conf
         candidate=/etc/wireguard/wg0.next.conf
         previous=/etc/wireguard/wg0.conf.previous
-        stripped=$(mktemp /tmp/messhy-wg0.XXXXXXXXXX)
+        # Keep the stripped config in WireGuard’s AppArmor read path.
+        stripped=$(mktemp /etc/wireguard/messhy-wg0.XXXXXXXXXX.conf)
         trap 'rm -f "$stripped"' EXIT
         trap 'exit 1' HUP INT TERM
 

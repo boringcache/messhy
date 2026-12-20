@@ -7,6 +7,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Fixed
+
+- Reconcile active WireGuard interfaces on Ubuntu 26.04 with its default
+  AppArmor policy.
+
 ## [0.10.0] - 2026-12-18
 
 ### Added

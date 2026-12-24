@@ -100,7 +100,6 @@ module Messhy
       puts 'Note: This test may take a while. WireGuard status shows all peers connected.'
       puts
 
-      all_ok = true
       tested_pairs = Set.new
       test_count = 0
       total_tests = config.node_names.size * (config.node_names.size - 1) / 2
@@ -136,7 +135,6 @@ module Messhy
             puts '✓ (handshake)'
           else
             puts '✗ (ICMP/TCP may be blocked, and no recent WireGuard handshake)'
-            all_ok = false
           end
           $stdout.flush
         end

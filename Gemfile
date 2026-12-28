@@ -11,5 +11,5 @@ group :development, :test do
   gem 'minitest', '~> 6.1'
   gem 'rake', '~> 13.4'
   gem 'rubocop', '~> 1.93', require: false
-  gem 'simplecov', '~> 1.2', require: false
+  gem 'simplecov', '~> 1.3', require: false
 end
